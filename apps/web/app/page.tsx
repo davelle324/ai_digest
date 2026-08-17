@@ -6,7 +6,7 @@ import SearchBar from '@/components/SearchBar'
 import { getArticles, getCategories, getSources } from '@/lib/api'
 
 interface HomePageProps {
-  searchParams: { page?: string; source?: string; category?: string; q?: string }
+  searchParams: { page?: string; source?: string; category?: string; q?: string; confirmed?: string }
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
@@ -14,6 +14,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const sourceId = searchParams.source ? parseInt(searchParams.source, 10) : undefined
   const category = searchParams.category
   const q = searchParams.q
+  const confirmed = searchParams.confirmed
 
   let data, sources, categories
   try {
@@ -64,6 +65,16 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     <div className="min-h-screen flex flex-col">
       <NavBar />
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10">
+        {confirmed === '1' && (
+          <div className="mb-6 p-4 rounded-md bg-green-900/40 border border-green-700 text-green-300 text-sm">
+            Your subscription is confirmed! You will start receiving digests.
+          </div>
+        )}
+        {confirmed === 'invalid' && (
+          <div className="mb-6 p-4 rounded-md bg-red-900/40 border border-red-700 text-red-300 text-sm">
+            Invalid or expired confirmation link.
+          </div>
+        )}
         <div className="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-white">Latest AI/ML News</h1>
