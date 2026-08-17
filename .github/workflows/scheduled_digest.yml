@@ -11,8 +11,10 @@ jobs:
     steps:
       - name: Wake up API
         run: |
+          API_URL="${{ secrets.API_URL }}"
+          API_URL="${API_URL%/}"
           for i in $(seq 1 12); do
-            if curl -sf --max-time 10 ${{ secrets.API_URL }}/health; then
+            if curl -sf --max-time 10 "$API_URL/health"; then
               echo "API is up"
               break
             fi
@@ -22,16 +24,20 @@ jobs:
 
       - name: Send daily digest
         run: |
-          curl -X POST ${{ secrets.API_URL }}/admin/digest/daily \
+          API_URL="${{ secrets.API_URL }}"
+          API_URL="${API_URL%/}"
+          curl -X POST "$API_URL/admin/digest/daily" \
             -H "X-Admin-Key: ${{ secrets.ADMIN_SECRET }}" \
             --max-time 30 \
             --fail
 
       - name: Send weekly digest (Mondays only)
         run: |
+          API_URL="${{ secrets.API_URL }}"
+          API_URL="${API_URL%/}"
           DAY=$(date +%u)
           if [ "$DAY" = "1" ]; then
-            curl -X POST ${{ secrets.API_URL }}/admin/digest/weekly \
+            curl -X POST "$API_URL/admin/digest/weekly" \
               -H "X-Admin-Key: ${{ secrets.ADMIN_SECRET }}" \
               --max-time 30 \
               --fail
