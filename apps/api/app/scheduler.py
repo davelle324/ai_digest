@@ -72,41 +72,49 @@ async def _scheduled_weekly_digest() -> None:
 
 def setup_scheduler(app) -> None:  # noqa: ANN001
     """Register all scheduled jobs on the APScheduler instance."""
-    # Fetch news every 2 hours
+    tz = "America/New_York"
+
+    # Fetch news once daily at 6:00 AM ET
     scheduler.add_job(
         _scheduled_fetch,
-        trigger="interval",
-        hours=2,
+        trigger="cron",
+        hour=6,
+        minute=0,
+        timezone=tz,
         id="fetch_news",
         replace_existing=True,
     )
 
-    # Summarize unsummarized articles every 30 minutes
+    # Summarize at 7:50 AM ET, right before the digest
     scheduler.add_job(
         _scheduled_summarize,
-        trigger="interval",
-        minutes=30,
+        trigger="cron",
+        hour=7,
+        minute=50,
+        timezone=tz,
         id="summarize_articles",
         replace_existing=True,
     )
 
-    # Daily digest at 08:00 UTC
+    # Daily digest at 8:00 AM ET
     scheduler.add_job(
         _scheduled_daily_digest,
         trigger="cron",
         hour=8,
         minute=0,
+        timezone=tz,
         id="daily_digest",
         replace_existing=True,
     )
 
-    # Weekly digest on Monday at 08:00 UTC
+    # Weekly digest on Monday at 8:00 AM ET
     scheduler.add_job(
         _scheduled_weekly_digest,
         trigger="cron",
         day_of_week="mon",
         hour=8,
         minute=0,
+        timezone=tz,
         id="weekly_digest",
         replace_existing=True,
     )
