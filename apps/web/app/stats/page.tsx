@@ -3,6 +3,7 @@ import NavBar from '@/components/NavBar'
 import StatsContent from '@/components/StatsContent'
 import StatsChartsSkeleton from '@/components/StatsChartsSkeleton'
 
+export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Stats — AI Digest' }
 
 export default function StatsPage() {
