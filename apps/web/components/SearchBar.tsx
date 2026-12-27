@@ -58,6 +58,7 @@ export default function SearchBar({ defaultValue = '' }: SearchBarProps) {
       {value && (
         <button
           onClick={handleClear}
+          aria-label="Clear search"
           className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200"
         >
           ✕

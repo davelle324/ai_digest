@@ -1,5 +1,11 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
+// 8-second timeout — fast enough to fail before Vercel's function limit,
+// avoids hanging indefinitely when the API is cold-starting on Render free tier.
+function timedFetch(url: string, init?: RequestInit): Promise<Response> {
+  return fetch(url, { signal: AbortSignal.timeout(8000), ...init })
+}
+
 export interface Source {
   id: number
   name: string
@@ -43,7 +49,7 @@ export async function getArticles(
   if (sourceId !== undefined) params.set('source_id', String(sourceId))
   if (category !== undefined) params.set('category', category)
   if (q) params.set('q', q)
-  const res = await fetch(`${API_URL}/articles?${params.toString()}`, {
+  const res = await timedFetch(`${API_URL}/articles?${params.toString()}`, {
     next: { revalidate: 60 },
   })
   if (!res.ok) throw new Error(`Failed to fetch articles: ${res.status}`)
@@ -51,7 +57,7 @@ export async function getArticles(
 }
 
 export async function getCategories(): Promise<Category[]> {
-  const res = await fetch(`${API_URL}/sources/categories`, { next: { revalidate: 3600 } })
+  const res = await timedFetch(`${API_URL}/sources/categories`, { next: { revalidate: 3600 } })
   if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`)
   return res.json()
 }
@@ -66,13 +72,13 @@ export interface Stats {
 }
 
 export async function getStats(): Promise<Stats> {
-  const res = await fetch(`${API_URL}/stats`, { next: { revalidate: 300 } })
+  const res = await timedFetch(`${API_URL}/stats`, { next: { revalidate: 60 } })
   if (!res.ok) throw new Error(`Failed to fetch stats: ${res.status}`)
   return res.json()
 }
 
 export async function getArticle(id: number): Promise<Article> {
-  const res = await fetch(`${API_URL}/articles/${id}`, {
+  const res = await timedFetch(`${API_URL}/articles/${id}`, {
     next: { revalidate: 60 },
   })
   if (!res.ok) throw new Error(`Failed to fetch article ${id}: ${res.status}`)
@@ -80,8 +86,22 @@ export async function getArticle(id: number): Promise<Article> {
 }
 
 export async function getSources(): Promise<Source[]> {
-  const res = await fetch(`${API_URL}/sources`, { next: { revalidate: 300 } })
+  const res = await timedFetch(`${API_URL}/sources`, { next: { revalidate: 300 } })
   if (!res.ok) throw new Error(`Failed to fetch sources: ${res.status}`)
+  return res.json()
+}
+
+export async function requestUnsubscribe(email: string): Promise<{ message: string }> {
+  const res = await fetch(`${API_URL}/unsubscribe/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data?.detail || 'Request failed')
+  }
   return res.json()
 }
 
@@ -93,6 +113,7 @@ export async function subscribe(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, cadence }),
+    signal: AbortSignal.timeout(15000),
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))

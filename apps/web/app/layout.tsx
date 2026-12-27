@@ -1,13 +1,21 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
 import { Analytics } from "@vercel/analytics/next"
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'] })
-
 export const metadata: Metadata = {
-  title: 'AI Digest',
-  description: 'Your daily and weekly AI/ML news digest',
+  title: 'Today in AI',
+  description: 'Your daily AI & ML briefing',
+  openGraph: {
+    title: 'Today in AI',
+    description: 'Your daily AI & ML briefing',
+    siteName: 'Today in AI',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Today in AI',
+    description: 'Your daily AI & ML briefing',
+  },
 }
 
 export default function RootLayout({
@@ -17,7 +25,16 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full">
-      <body className={`${inter.className} bg-gray-950 text-gray-100 min-h-full`}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;900&display=swap"
+          rel="stylesheet"
+        />
+        <link rel="alternate" type="application/rss+xml" title="Today in AI" href="/feed.xml" />
+      </head>
+      <body className="font-sans bg-gray-950 text-gray-100 min-h-full">
         {children}
         <Analytics />
       </body>

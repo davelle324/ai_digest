@@ -1,3 +1,58 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Drop cap — lead story excerpt */
+.drop-cap::first-letter {
+  float: left;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 900;
+  font-size: 4.2em;
+  line-height: 0.78;
+  margin-right: 0.07em;
+  margin-top: 0.06em;
+  color: white;
+}
+
+/* ── Print stylesheet ── */
+@media print {
+  body {
+    background: white !important;
+    color: #111 !important;
+  }
+
+  *, *::before, *::after {
+    background-color: transparent !important;
+    color: #111 !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .drop-cap::first-letter {
+    color: #111 !important;
+  }
+
+  a {
+    color: #111 !important;
+    text-decoration: underline;
+  }
+
+  /* Show URL after external links */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.75em;
+    color: #555 !important;
+  }
+
+  /* Article detail: two-column print layout */
+  article {
+    columns: 2;
+    column-gap: 2em;
+    column-rule: 1px solid #bbb;
+  }
+
+  article h1 {
+    column-span: all;
+  }
+}

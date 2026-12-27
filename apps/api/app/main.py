@@ -17,11 +17,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import CATEGORY_LABELS, CATEGORY_ORDER, SessionLocal, get_db, init_db
-from app.digest import run_daily_digest, run_weekly_digest
+from app.digest import build_transactional_email, run_daily_digest, run_weekly_digest
 from app.fetcher import fetch_all_sources
 from app.models import Article, Source, Subscriber
 from app.scheduler import scheduler, setup_scheduler
-from app.schemas import ArticleListOut, ArticleOut, SourceOut, SubscribeIn, SubscribeOut, StatsOut
+from app.schemas import ArticleListOut, ArticleOut, SourceOut, SubscribeIn, SubscribeOut, StatsOut, UnsubscribeRequestIn
 from app.summarizer import summarize
 
 logger = logging.getLogger(__name__)
@@ -110,22 +110,51 @@ async def list_articles(
     q: str | None = None,
     db: Session = Depends(get_db),
 ):
-    query = db.query(Article).join(Article.source)
-    if source_id is not None:
-        query = query.filter(Article.source_id == source_id)
-    if category is not None:
-        query = query.filter(Source.category == category)
-    if q:
-        term = f"%{q}%"
-        query = query.filter(Article.title.ilike(term) | Article.excerpt.ilike(term))
-    total = query.count()
+    def apply_filters(q_obj):
+        if source_id is not None:
+            q_obj = q_obj.filter(Article.source_id == source_id)
+        if category is not None:
+            q_obj = q_obj.filter(Source.category == category)
+        if q:
+            term = f"%{q}%"
+            q_obj = q_obj.filter(Article.title.ilike(term) | Article.excerpt.ilike(term))
+        return q_obj
+
+    total = apply_filters(db.query(Article).join(Article.source)).count()
     pages = max(1, ceil(total / limit))
-    items = (
-        query.order_by(Article.fetched_at.desc())
-        .offset((page - 1) * limit)
-        .limit(limit)
-        .all()
-    )
+
+    # Round-robin interleaving: show the most recent article from each source
+    # first, then the second most recent from each, etc.  This prevents any
+    # single high-volume source from flooding the front page.
+    # Falls back to plain date order when filtering to a specific source or search.
+    if source_id is None and not q:
+        ranked_sub = apply_filters(
+            db.query(
+                Article.id.label("article_id"),
+                func.row_number().over(
+                    partition_by=Article.source_id,
+                    order_by=Article.fetched_at.desc(),
+                ).label("rn"),
+            ).join(Article.source)
+        ).subquery()
+
+        items = (
+            db.query(Article)
+            .join(ranked_sub, Article.id == ranked_sub.c.article_id)
+            .order_by(ranked_sub.c.rn, Article.fetched_at.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+            .all()
+        )
+    else:
+        items = (
+            apply_filters(db.query(Article).join(Article.source))
+            .order_by(Article.fetched_at.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+            .all()
+        )
+
     return ArticleListOut(items=items, total=total, page=page, pages=pages)
 
 
@@ -218,9 +247,11 @@ async def subscribe(request: Request, body: SubscribeIn, db: Session = Depends(g
                     "from": RESEND_FROM,
                     "to": body.email,
                     "subject": "Confirm your AI Digest subscription",
-                    "html": (
-                        f"<p>Click below to confirm your subscription:</p>"
-                        f'<p><a href="{confirm_url}">{confirm_url}</a></p>'
+                    "html": build_transactional_email(
+                        heading="Confirm your subscription",
+                        body_html='<p style="margin:0;font-size:15px;color:#444;line-height:1.6;">You\'re almost there. Click the button below to confirm your subscription and start receiving your AI/ML news digest.</p>',
+                        cta_url=confirm_url,
+                        cta_text="Confirm subscription",
                     ),
                 }
             )
@@ -254,6 +285,38 @@ async def unsubscribe(token: str, db: Session = Depends(get_db)):
     subscriber.unsubscribed_at = datetime.now(timezone.utc)
     db.commit()
     return {"message": "Successfully unsubscribed"}
+
+
+@app.post("/unsubscribe/request")
+@limiter.limit("3/minute")
+async def request_unsubscribe(request: Request, body: UnsubscribeRequestIn, db: Session = Depends(get_db)):
+    subscriber = (
+        db.query(Subscriber)
+        .filter(Subscriber.email == body.email)
+        .filter(Subscriber.unsubscribed_at.is_(None))
+        .first()
+    )
+    if subscriber and RESEND_API_KEY:
+        unsubscribe_url = f"{SITE_URL}/unsubscribe/{subscriber.confirmation_token}"
+        resend.api_key = RESEND_API_KEY
+        try:
+            resend.Emails.send(
+                {
+                    "from": RESEND_FROM,
+                    "to": body.email,
+                    "subject": "Unsubscribe from AI Digest",
+                    "html": build_transactional_email(
+                        heading="Unsubscribe from AI Digest",
+                        body_html='<p style="margin:0;font-size:15px;color:#444;line-height:1.6;">Click the button below to unsubscribe. You won\'t receive any more digests after clicking.</p>',
+                        cta_url=unsubscribe_url,
+                        cta_text="Unsubscribe",
+                    ),
+                }
+            )
+        except Exception as exc:
+            logger.warning("Failed to send unsubscribe email to %s: %s", mask_email(body.email), exc)
+    # Always return success — don't reveal whether the email is subscribed
+    return {"message": "If that email is subscribed, you'll receive an unsubscribe link shortly."}
 
 
 # ---------------------------------------------------------------------------

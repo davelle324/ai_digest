@@ -53,3 +53,7 @@ class SubscribeIn(BaseModel):
 
 class SubscribeOut(BaseModel):
     message: str
+
+
+class UnsubscribeRequestIn(BaseModel):
+    email: EmailStr

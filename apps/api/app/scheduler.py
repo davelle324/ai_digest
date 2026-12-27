@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
@@ -46,6 +47,22 @@ async def _scheduled_summarize() -> None:
         db.close()
 
 
+async def _scheduled_prune() -> None:
+    from app.models import Article
+
+    db = SessionLocal()
+    try:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+        deleted = db.query(Article).filter(Article.fetched_at < cutoff).delete()
+        db.commit()
+        logger.info("Pruned %d articles older than 30 days", deleted)
+    except Exception as exc:
+        logger.error("Prune failed: %s", exc)
+        db.rollback()
+    finally:
+        db.close()
+
+
 async def _scheduled_daily_digest() -> None:
     from app.digest import run_daily_digest
 
@@ -73,6 +90,17 @@ async def _scheduled_weekly_digest() -> None:
 def setup_scheduler(app) -> None:  # noqa: ANN001
     """Register all scheduled jobs on the APScheduler instance."""
     tz = "America/New_York"
+
+    # Prune articles older than 30 days at 5:00 AM ET
+    scheduler.add_job(
+        _scheduled_prune,
+        trigger="cron",
+        hour=5,
+        minute=0,
+        timezone=tz,
+        id="prune_articles",
+        replace_existing=True,
+    )
 
     # Fetch news once daily at 6:00 AM ET
     scheduler.add_job(

@@ -39,7 +39,7 @@ export default function StatsCharts({ stats }: Props) {
 
       {/* Articles per day */}
       <div className="bg-gray-800 rounded-lg border border-gray-700 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4">
+        <h2 className="text-sm font-medium text-gray-400 mb-4">
           Articles per day (last 30 days)
         </h2>
         <ResponsiveContainer width="100%" height={220}>
@@ -65,7 +65,7 @@ export default function StatsCharts({ stats }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Articles per source */}
         <div className="bg-gray-800 rounded-lg border border-gray-700 p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4">
+          <h2 className="text-sm font-medium text-gray-400 mb-4">
             Articles by source
           </h2>
           <ResponsiveContainer width="100%" height={280}>
@@ -93,7 +93,7 @@ export default function StatsCharts({ stats }: Props) {
 
         {/* Articles per category */}
         <div className="bg-gray-800 rounded-lg border border-gray-700 p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4">
+          <h2 className="text-sm font-medium text-gray-400 mb-4">
             Articles by category
           </h2>
           <ResponsiveContainer width="100%" height={280}>
