@@ -3,6 +3,7 @@ import { Analytics } from "@vercel/analytics/next"
 import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: 'Today in AI',
   description: 'Your daily AI & ML briefing',
   openGraph: {

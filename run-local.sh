@@ -80,7 +80,7 @@ cd "$SCRIPT_DIR/apps/api"
 mkdir -p data
 uv sync --quiet
 uv run alembic upgrade head --quiet 2>/dev/null || uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port 8000 --log-level warning &
+uv run uvicorn app.main:app --reload --port 8000 --log-level info &
 API_PID=$!
 cd "$SCRIPT_DIR"
 

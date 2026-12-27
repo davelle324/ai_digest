@@ -7,6 +7,10 @@ from sqlalchemy.orm import Session, declarative_base, sessionmaker
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./digest.db")
+# Normalize legacy/Render-style URL prefixes to the psycopg3 dialect
+DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
+DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+DATABASE_URL = DATABASE_URL.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
 
 engine = create_engine(
     DATABASE_URL,

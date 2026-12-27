@@ -13,6 +13,9 @@ config = context.config
 
 # Override sqlalchemy.url from environment variable
 database_url = os.getenv("DATABASE_URL", "sqlite:///./digest.db")
+database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+database_url = database_url.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
 config.set_main_option("sqlalchemy.url", database_url)
 
 # Interpret the config file for Python logging.

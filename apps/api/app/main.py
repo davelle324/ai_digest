@@ -128,20 +128,22 @@ async def list_articles(
     # single high-volume source from flooding the front page.
     # Falls back to plain date order when filtering to a specific source or search.
     if source_id is None and not q:
+        pub_date = func.coalesce(Article.published_at, Article.fetched_at)
         ranked_sub = apply_filters(
             db.query(
                 Article.id.label("article_id"),
                 func.row_number().over(
                     partition_by=Article.source_id,
-                    order_by=Article.fetched_at.desc(),
+                    order_by=pub_date.desc(),
                 ).label("rn"),
+                pub_date.label("pub_date"),
             ).join(Article.source)
         ).subquery()
 
         items = (
             db.query(Article)
             .join(ranked_sub, Article.id == ranked_sub.c.article_id)
-            .order_by(ranked_sub.c.rn, Article.fetched_at.desc())
+            .order_by(ranked_sub.c.rn, ranked_sub.c.pub_date.desc())
             .offset((page - 1) * limit)
             .limit(limit)
             .all()
@@ -149,7 +151,7 @@ async def list_articles(
     else:
         items = (
             apply_filters(db.query(Article).join(Article.source))
-            .order_by(Article.fetched_at.desc())
+            .order_by(func.coalesce(Article.published_at, Article.fetched_at).desc())
             .offset((page - 1) * limit)
             .limit(limit)
             .all()
@@ -324,18 +326,34 @@ async def request_unsubscribe(request: Request, body: UnsubscribeRequestIn, db: 
 # ---------------------------------------------------------------------------
 
 
-async def _fetch_in_background():
+def _run_fetch_sync():
+    import asyncio
     db = SessionLocal()
     try:
-        await fetch_all_sources(db)
+        asyncio.run(fetch_all_sources(db))
     finally:
         db.close()
+
+
+async def _fetch_in_background():
+    loop = asyncio.get_event_loop()
+    await loop.run_in_executor(None, _run_fetch_sync)
 
 
 @app.post("/admin/fetch", dependencies=[Depends(require_admin)])
 async def admin_fetch(background_tasks: BackgroundTasks):
     background_tasks.add_task(_fetch_in_background)
     return {"status": "started"}
+
+
+@app.post("/admin/prune", dependencies=[Depends(require_admin)])
+async def admin_prune(db: Session = Depends(get_db)):
+    from app.models import Article
+    from datetime import timedelta
+    cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+    deleted = db.query(Article).filter(Article.fetched_at < cutoff).delete()
+    db.commit()
+    return {"deleted": deleted}
 
 
 @app.post("/admin/summarize", dependencies=[Depends(require_admin)])

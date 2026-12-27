@@ -78,20 +78,19 @@ async def fetch_rss(source: Source, db: Session) -> int:
         published_at: datetime | None = None
         if hasattr(entry, "published_parsed") and entry.published_parsed:
             try:
-                published_at = datetime(*entry.published_parsed[:6])
+                published_at = datetime(*entry.published_parsed[:6], tzinfo=timezone.utc)
             except Exception:
                 pass
 
-        article = Article(
+        db.add(Article(
             source_id=source.id,
             title=title,
             url=url,
             excerpt=excerpt,
             published_at=published_at,
-        )
-        db.add(article)
+        ))
         try:
-            db.commit()
+            db.flush()
             count += 1
         except IntegrityError:
             db.rollback()  # Duplicate URL — silently skip
@@ -154,16 +153,15 @@ async def fetch_hackernews(source: Source, db: Session) -> int:
             except Exception:
                 pass
 
-        article = Article(
+        db.add(Article(
             source_id=source.id,
             title=title,
             url=url,
             excerpt=None,
             published_at=published_at,
-        )
-        db.add(article)
+        ))
         try:
-            db.commit()
+            db.flush()
             count += 1
             fetched += 1
         except IntegrityError:
@@ -178,6 +176,7 @@ async def fetch_hackernews(source: Source, db: Session) -> int:
 async def fetch_all_sources(db: Session) -> int:
     """Fetch all enabled sources and return total count of new articles added."""
     sources = db.query(Source).filter(Source.enabled.is_(True)).all()
+    logger.warning("Fetch started: %d sources", len(sources))
     total = 0
     for source in sources:
         try:
@@ -187,4 +186,5 @@ async def fetch_all_sources(db: Session) -> int:
                 total += await fetch_hackernews(source, db)
         except Exception as exc:
             logger.error("Error fetching source %s: %s", source.name, exc)
+    logger.warning("Fetch complete: %d new articles", total)
     return total
